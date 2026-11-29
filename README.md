@@ -5,6 +5,16 @@ Basiscode voor een node op het CAN-netwerk van de tractor (CAN-project, Avans). 
 Hardware: Raspberry Pi Pico 2 W met een MCP2515 CAN-module (kristal 8 MHz).
 Bus: 250 kbit/s, 29-bit extended frames.
 
+## Over dit project
+
+In het CAN-project van Avans (ETD-B, Digitale systemen) bouwt de klas samen het elektrische netwerk van een tractor na. Elke functie van de tractor is een eigen node, zoals de richtingaanwijzers, de achterlichten, het dashboard, de motorbewaking, de versnellingsbak en de GPS. Elke node wordt door twee groepen gebouwd, en alle nodes communiceren met elkaar over één gedeelde CAN-bus.
+
+Zo'n netwerk werkt alleen als iedereen dezelfde snelheid, hetzelfde frameformaat en dezelfde ID's gebruikt. Deze repo bundelt daarom alles wat voor elke node gelijk is.
+
+- De afspraken die de klas samen heeft vastgesteld, als document en als code (`can_matrix.h`).
+- Een basisprogramma waar elke groep mee begint, zodat opstarten, zenden, ontvangen en zelftest overal hetzelfde werken.
+- De CAN-driver uit Les 3, een introductie op CAN en het aansluitschema.
+
 ## Documentatie
 
 | Map | Bestand | Doel |
