@@ -208,7 +208,7 @@ Printversie: [docs/aansluitschema/algemeen_aansluitschema.pdf](docs/aansluitsche
 | SCK | GP18 (pin 24) |
 | INT | GP21 (pin 27), via spanningsdeler |
 
-De module werkt op 5 V, de Pico verdraagt maximaal 3,3 V. Zet daarom op **SO en INT** een spanningsdeler van 1k8 in serie en 3k naar GND. De weerstand van 120 Ω op de module plaats je alleen op de twee nodes aan de uiteinden van de bus.
+De module werkt op 5 V, de Pico verdraagt maximaal 3,3 V. Zet daarom op **SO en INT** een spanningsdeler van 1,8 kΩ in serie en 3 kΩ naar GND. De weerstand van 120 Ω op de module plaats je alleen op de twee nodes aan de uiteinden van de bus.
 
 ## Problemen
 
