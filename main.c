@@ -68,6 +68,9 @@
 #define LOG_MS              1000    // interval statusregel
 #define LOOPBACK_WACHT_MS   50      // max. wachten op het loopback-frame
 
+// INT-pin van de MCP2515 (vast, zie aansluitschema)
+#define MCP_INT_PIN         21      // GP21, fysiek pin 27
+
 // Loopback-testbericht (binnen het testbereik 0x700..0x7FF)
 #define LOOPBACK_TEST_ID    0x7FF
 #define LOOPBACK_TEST_DLC   1
@@ -255,6 +258,12 @@ int main() {
     if (!led_ok) {
         printf("LED-init mislukt, programma gaat door\n");
     }
+
+    // Pico 2 (RP2350): een pin is na het opstarten afgeschermd tot hij als GPIO
+    // wordt ingesteld. De Les 3-driver doet dat niet voor de INT-pin, en dan komt
+    // de interrupt nooit binnen. Daarom hier eerst als ingang instellen.
+    gpio_init(MCP_INT_PIN);
+    gpio_set_dir(MCP_INT_PIN, GPIO_IN);
 
     node_init();
 
