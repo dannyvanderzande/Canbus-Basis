@@ -142,45 +142,71 @@ void mcp2515_callback(uint gpio, uint32_t events) {
     (void)gpio;
     (void)events;
 
+    // De interrupt reageert op een dalende flank van INT. INT blijft laag zolang
+    // er nog EEN vlag in CANINTF staat. Daarom alle vlaggen afhandelen tot
+    // CANINTF leeg is, anders komt er nooit meer een nieuwe flank en ontvangt
+    // de node niets meer (aanpassing op de Les 3-driver).
     uint8_t status = mcp2515_read_register(CANINTF);
     uint8_t buf[14];
 
-    // Controleer op RX0 en RX1 interrupts
-    if ( (status & RX0IF) || (status & RX1IF) ) {
+    while (status & (RX0IF | RX1IF | ERRIF | MERRF)) {
 
-        if (status & RX0IF) {
-            mcp2515_read_rx_buffer(0, buf, 14);
-        } else if (status & RX1IF) {
-            mcp2515_read_rx_buffer(1, buf, 14);
+        // Ontvangen berichten, eerst buffer 0 en dan buffer 1. Het lezen met
+        // READ RX BUFFER wist de bijbehorende vlag vanzelf.
+        if ( (status & RX0IF) || (status & RX1IF) ) {
+
+            if (status & RX0IF) {
+                mcp2515_read_rx_buffer(0, buf, 14);
+            } else {
+                mcp2515_read_rx_buffer(1, buf, 14);
+            }
+
+            // Bouw CAN_DATA_FRAME_STRUCT op uit ontvangen bytes
+            CAN_DATA_FRAME_STRUCT frame;
+
+            if (buf[1] & 0x08) {
+                // Extended ID (29-bit)
+                uint8_t b3 = (buf[0] >> 3);
+                uint8_t b2 = (buf[0] << 5) | ((buf[1] & 0xE0) >> 3) | (buf[1] & 0x03);
+                uint8_t b1 = buf[2];
+                uint8_t b0 = buf[3];
+                frame.id = ((uint32_t)b3 << 24) | ((uint32_t)b2 << 16) | ((uint32_t)b1 << 8) | b0;
+            } else {
+                // Standard ID (11-bit)
+                frame.id = (buf[0] << 3) | (buf[1] >> 5);
+            }
+
+            // Datalengte (maximaal 8 bytes)
+            frame.datalen = (buf[4] & 0x0F) <= 8 ? (buf[4] & 0x0F) : 8;
+
+            // Kopieer databytes
+            for (uint8_t idx = 0; idx < frame.datalen; idx++) {
+                frame.data[idx] = buf[5 + idx];
+            }
+
+            // Roep geregistreerde callback-functie aan in main.c
+            if (can_rx_fp != NULL) {
+                can_rx_fp(&frame);
+            }
         }
 
-        // Bouw CAN_DATA_FRAME_STRUCT op uit ontvangen bytes
-        CAN_DATA_FRAME_STRUCT frame;
+        // Foutvlaggen: tellers en EFLG doorgeven aan main.c en de vlaggen wissen
+        if (status & (ERRIF | MERRF)) {
+            CAN_ERR_FRAME_STRUCT err;
+            err.rTEC     = mcp2515_read_register(TEC);
+            err.rREC     = mcp2515_read_register(REC);
+            err.rEFLG    = mcp2515_read_register(EFLG);
+            err.rCANINTF = status;
 
-        if (buf[1] & 0x08) {
-            // Extended ID (29-bit)
-            uint8_t b3 = (buf[0] >> 3);
-            uint8_t b2 = (buf[0] << 5) | ((buf[1] & 0xE0) >> 3) | (buf[1] & 0x03);
-            uint8_t b1 = buf[2];
-            uint8_t b0 = buf[3];
-            frame.id = ((uint32_t)b3 << 24) | ((uint32_t)b2 << 16) | ((uint32_t)b1 << 8) | b0;
-        } else {
-            // Standard ID (11-bit)
-            frame.id = (buf[0] << 3) | (buf[1] >> 5);
+            mcp2515_bit_modify(EFLG, 0xC0, 0x00);               // RX0OVR en RX1OVR wissen
+            mcp2515_bit_modify(CANINTF, ERRIF | MERRF, 0x00);
+
+            if (can_err_fp != NULL) {
+                can_err_fp(&err);
+            }
         }
 
-        // Datalengte (maximaal 8 bytes)
-        frame.datalen = (buf[4] & 0x0F) <= 8 ? (buf[4] & 0x0F) : 8;
-
-        // Kopieer databytes
-        for (uint8_t idx = 0; idx < frame.datalen; idx++) {
-            frame.data[idx] = buf[5 + idx];
-        }
-
-        // Roep geregistreerde callback-functie aan in main.c
-        if (can_rx_fp != NULL) {
-            can_rx_fp(&frame);
-        }
+        status = mcp2515_read_register(CANINTF);
     }
 }
 

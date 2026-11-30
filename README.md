@@ -43,7 +43,12 @@ De andere bestanden pas je niet aan.
 | `mcp2515_regs.h` | Namen van de registers in de MCP2515. | Nee |
 | `docs/` | Introductie, afspraken en aansluitschema, zie Documentatie hierboven. | Nee |
 
-Aan de driver is één ding veranderd ten opzichte van Les 3. De bittiming is ingesteld op 250 kbit/s bij een kristal van 8 MHz met een sample point van 87,5 % (CNF1 0x00, CNF2 0xBC, CNF3 0x01). Dat is de afspraak voor het hele netwerk.
+Aan de driver zijn twee dingen veranderd ten opzichte van Les 3.
+
+- De bittiming is ingesteld op 250 kbit/s bij een kristal van 8 MHz met een sample point van 87,5 % (CNF1 0x00, CNF2 0xBC, CNF3 0x01). Dat is de afspraak voor het hele netwerk.
+- De interrupt-afhandeling werkt nu alle vlaggen af, ook als beide ontvangstbuffers tegelijk vol zijn of er een foutvlag staat. In de originele versie bleef INT dan laag hangen en ontving de node na het eerste bericht niets meer. Fouten gaan nu ook echt naar `on_can_err()`.
+
+Daarnaast zet `main.c` bij het opstarten GP21 (INT) eerst als GPIO-ingang. Op de Pico 2 (RP2350) is een pin anders afgeschermd en komt de interrupt nooit binnen.
 
 ## Hoe main.c in elkaar zit
 
