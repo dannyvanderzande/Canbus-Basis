@@ -346,8 +346,11 @@ static inline int32_t can_get_i32(const uint8_t *data, uint8_t pos) {
 // Voorbeeld: cyclus 500 ms, dan timeout na 1500 ms zonder bericht.
 // (nu_ms - laatst_ms) gaat ook goed als de milliseconde-teller na ongeveer
 // 49 dagen weer bij 0 begint, omdat het aftrekken met uint32_t rondloopt.
+// Ligt laatst_ms later dan nu_ms (bericht binnengekomen nadat nu_ms is
+// opgehaald), dan is het verschil negatief en is er geen timeout.
 static inline bool can_timeout(uint32_t nu_ms, uint32_t laatst_ms, uint32_t cyclus_ms) {
-    return (nu_ms - laatst_ms) >= (CAN_TIMEOUT_FACTOR * cyclus_ms);
+    int32_t verschil_ms = (int32_t)(nu_ms - laatst_ms);
+    return verschil_ms >= (int32_t)(CAN_TIMEOUT_FACTOR * cyclus_ms);
 }
 
 // Geeft true als de alive counter veranderd is sinds het vorige bericht.

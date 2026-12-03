@@ -217,8 +217,11 @@ static void stap_applicatie(void) {
             node_verwerk(&frame);
         }
 
-        // Taak 2: het werk van deze node
-        node_taken(nu_ms);
+        // Taak 2: het werk van deze node. Met een verse tijd, omdat node_verwerk()
+        // in taak 1 een tijdstip kan opslaan dat later is dan nu_ms. Met de oude
+        // nu_ms wordt nu - laatst dan negatief, en als uint32_t een enorm getal
+        // (valse timeout).
+        node_taken(get_time_ms());
 
         // Taak 3: board-LED hartslag (laat zien dat het programma draait)
         if (nu_ms - vorige_hb_ms >= HEARTBEAT_MS) {
