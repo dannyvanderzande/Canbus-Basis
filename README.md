@@ -22,6 +22,7 @@ Zo'n netwerk werkt alleen als iedereen dezelfde snelheid, hetzelfde frameformaat
 | `docs/introductie` | [CAN-bus-introductie.docx](docs/introductie/CAN-bus-introductie.docx) | Achtergrond over CAN. Hoe de bus werkt, bittiming, frames, arbitrage, foutafhandeling, berichtontwerp en foutzoeken. Lees dit eerst als CAN nieuw voor je is. |
 | `docs/afspraken` | [CAN-afspraken-tractornetwerk.docx](docs/afspraken/CAN-afspraken-tractornetwerk.docx) | De met de klas vastgestelde afspraken voor elke node. Bekabeling, snelheid, frameformaat, ID-tabel en de regels per bericht. `can_matrix.h` is hiervan de code-versie. |
 | `docs/aansluitschema` | [algemeen_aansluitschema.pdf](docs/aansluitschema/algemeen_aansluitschema.pdf) | Hoe je de MCP2515 op de Pico 2 W aansluit, met de spanningsdelers. Ook als [afbeelding](docs/aansluitschema/algemeen_aansluitschema.png). |
+| `docs/pinout` | [pico-2w-pinout.png](docs/pinout/pico-2w-pinout.png) | Pinout van de Raspberry Pi Pico 2 W. Welke GPIO op welke fysieke pin zit en welke functies (SPI, I2C, UART, ADC) elke pin heeft. Handig als je eigen knoppen, LED's of een display aansluit. |
 
 ## In het kort
 
@@ -41,7 +42,7 @@ De andere bestanden pas je niet aan.
 | `mcp2515.c` | De CAN-driver uit Les 3. Praat via SPI met de MCP2515. | Nee |
 | `mcp2515.h` | De functies van de driver die `main.c` gebruikt. | Nee |
 | `mcp2515_regs.h` | Namen van de registers in de MCP2515. | Nee |
-| `docs/` | Introductie, afspraken en aansluitschema, zie Documentatie hierboven. | Nee |
+| `docs/` | Introductie, afspraken, aansluitschema en pinout, zie Documentatie hierboven. | Nee |
 
 Aan de driver zijn twee dingen veranderd ten opzichte van Les 3.
 
@@ -214,6 +215,14 @@ Printversie: [docs/aansluitschema/algemeen_aansluitschema.pdf](docs/aansluitsche
 | INT | GP21 (pin 27), via spanningsdeler |
 
 De module werkt op 5 V, de Pico verdraagt maximaal 3,3 V. Zet daarom op **SO en INT** een spanningsdeler van 1,8 kΩ in serie en 3 kΩ naar GND. De weerstand van 120 Ω op de module plaats je alleen op de twee nodes aan de uiteinden van de bus.
+
+### Pinout Pico 2 W
+
+Voor je eigen pinnen (knoppen, LED's, display) kun je de pinout gebruiken. De pinnen hierboven zijn al bezet door de MCP2515: GP16 t/m GP19 (SPI0) en GP21 (INT).
+
+![Pinout Raspberry Pi Pico 2 W](docs/pinout/pico-2w-pinout.png)
+
+Afbeelding: Raspberry Pi Ltd, licentie CC BY-SA 4.0.
 
 ## Problemen
 
