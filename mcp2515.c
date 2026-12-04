@@ -166,13 +166,19 @@ void mcp2515_init(uint8_t mode) {
     // Ontvangstfilter instellen (kan alleen in configuratiemodus, en daar staat
     // de MCP2515 na de reset in). Beide ontvangstbuffers krijgen hetzelfde
     // masker, anders laat buffer 1 met masker 0 alsnog alles door.
-    // Met masker 0 (standaard) komt elk bericht door, zoals in de Les 3-driver.
     bool filter_aan = (filter_masker != 0);
     mcp2515_schrijf_id(RXM0SIDH, filter_masker, false);
     mcp2515_schrijf_id(RXM1SIDH, filter_masker, false);
     for (uint8_t i = 0; i < 6; i++) {
-        mcp2515_schrijf_id(FILTER_REGS[i], filter_id, filter_aan);
+        mcp2515_schrijf_id(FILTER_REGS[i], filter_id, true);
     }
+    // Zonder filter (masker 0, bijvoorbeeld bij de loopback-test of met
+    // BUS_MONITOR) de filters helemaal uitzetten: RXM-bits op 11 = elk bericht
+    // ontvangen. Alleen masker 0 is niet genoeg, want het EXIDE-bit van een
+    // filter telt altijd mee en zou dan standaard- of extended frames tegenhouden.
+    uint8_t rxm = filter_aan ? 0x00 : RXM;
+    mcp2515_bit_modify(RXB0CTRL, RXM, rxm);
+    mcp2515_bit_modify(RXB1CTRL, RXM, rxm);
 
     // Bit timing 250 kbps, sample point 87,5%, gelijk aan de can_matrix zodat
     // deze node met de andere nodes praat. Het kristal stel je bovenaan in.
