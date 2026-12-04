@@ -20,7 +20,7 @@ Zo'n netwerk werkt alleen als iedereen dezelfde snelheid, hetzelfde frameformaat
 | Map | Bestand | Doel |
 | --- | --- | --- |
 | `docs/introductie` | [CAN-bus-introductie.docx](docs/introductie/CAN-bus-introductie.docx) | Achtergrond over CAN. Hoe de bus werkt, bittiming, frames, arbitrage, foutafhandeling, berichtontwerp en foutzoeken. Lees dit eerst als CAN nieuw voor je is. |
-| `docs/afspraken` | [CAN-afspraken-tractornetwerk.docx](docs/afspraken/CAN-afspraken-tractornetwerk.docx) | De met de klas vastgestelde afspraken voor elke node. Bekabeling, snelheid, frameformaat, ID-tabel en de regels per bericht. `can_matrix.h` is hiervan de code-versie. |
+| `docs/afspraken` | [CAN-afspraken-tractornetwerk.docx](docs/afspraken/CAN-afspraken-tractornetwerk.docx) | De met de klas vastgestelde afspraken voor elke node, versie 2.0. Bekabeling, snelheid, frameformaat, ID-tabel met terugmeld-ID's, ontvangen alleen van de eigen groep en de regels per bericht. `can_matrix.h` is hiervan de code-versie. |
 | `docs/aansluitschema` | [algemeen_aansluitschema.pdf](docs/aansluitschema/algemeen_aansluitschema.pdf) | Hoe je de MCP2515 op de Pico 2 W aansluit, met de spanningsdelers. Ook als [afbeelding](docs/aansluitschema/algemeen_aansluitschema.png). |
 | `docs/pinout` | [pico-2w-pinout.png](docs/pinout/pico-2w-pinout.png) | Pinout van de Raspberry Pi Pico 2 W. Welke GPIO op welke fysieke pin zit en welke functies (SPI, I2C, UART, ADC) elke pin heeft. Handig als je eigen knoppen, LED's of een display aansluit. |
 
@@ -39,7 +39,7 @@ De andere bestanden pas je niet aan.
 | Bestand | Wat het doet | Aanpassen? |
 | --- | --- | --- |
 | `main.c` | Het programma van je node. Start alles op, ontvangt en verstuurt frames en roept jouw functies aan. | Ja, alleen blok 1 en blok 2 |
-| `can_matrix.h` | De afspraken die voor het hele netwerk gelden. Busnelheid, het ID, de lengte en de cyclustijd van elke node, plus hulpfuncties voor getallen en bewaking. | Nee, voor iedereen gelijk |
+| `can_matrix.h` | De afspraken die voor het hele netwerk gelden (versie 2.0). Busnelheid, het zend-ID en terugmeld-ID, de lengte en de cyclustijd van elke node, de maskers voor het ontvangstfilter, plus hulpfuncties voor getallen en bewaking. | Nee, voor iedereen gelijk |
 | `mcp2515.c` | De CAN-driver uit Les 3, met een ontvangstfilter erbij. Praat via SPI met de MCP2515. | Alleen het kristal bovenaan (8 of 16 MHz) |
 | `mcp2515.h` | De functies van de driver die `main.c` gebruikt. | Nee |
 | `mcp2515_regs.h` | Namen van de registers in de MCP2515. | Nee |
