@@ -5,8 +5,8 @@
 // Dit bestand is het startpunt voor elke node op het tractornetwerk.
 // Je past maar twee plekken aan:
 //
-//   1. INSTELLINGEN VAN JOUW NODE  (hieronder, na de includes)
-//      nodenaam, groepsnummer en je eigen pinnen
+//   1. INSTELLINGEN VAN JOUW NODE  (hieronder, regels met <-- AANPASSEN)
+//      nodenaam, groepsnummer, welk ID je ontvangt en je eigen pinnen
 //
 //   2. JOUW NODE  (helemaal onderaan)
 //      node_init()            pinnen en beginwaarden, eenmalig
@@ -22,30 +22,50 @@
 //   - non-blocking hoofdlus met hartslag-LED en statusregel
 // =============================================================================
 
+// #############################################################################
+// ##                                                                         ##
+// ##   1. INSTELLINGEN VAN JOUW NODE                                         ##
+// ##                                                                         ##
+// ##   Regels met  <-- AANPASSEN  vul je zelf in voor jouw groep en node.    ##
+// ##   De rest van het bestand is voor iedereen gelijk (behalve blok 2).     ##
+// ##                                                                         ##
+// #############################################################################
+
+// Naam van de node, wordt bij het opstarten geprint
+#define NODE_NAAM           "CAN-basis"           // <-- AANPASSEN
+
+// Groepsnummer volgens de groepsindeling (1 of 2). Bepaalt je eigen zend-ID,
+// zie can_matrix.h sectie 1. Moet VOOR #include "can_matrix.h" staan.
+#define CAN_GROEP           1                     // <-- AANPASSEN
+
+// Welk ID ontvangt deze node? Het hardwarefilter laat alleen dit ID door.
+//   Ontvanger:  het zend-ID van de eigen zender, bijv. CAN_ID_RICHTING_ALARM
+//   Zender:     de eigen terugmelding (optioneel), bijv. CAN_ID_RICHTING_ALARM_TERUG
+// Vervang dit door het ID van jouw node. Tot die tijd komt er niets van de bus
+// binnen. Met BUS_MONITOR = true zie je wel alles.
+#define ONTVANG_ID          LOOPBACK_TEST_ID      // <-- AANPASSEN
+
+// Masker bij ONTVANG_ID. CAN_MASK_EXACT = precies dat ene ID. Alleen de
+// GPS-ontvanger gebruikt CAN_MASK_GPS (positie en status).
+#define ONTVANG_MASKER      CAN_MASK_EXACT        // <-- AANPASSEN (alleen GPS)
+
+// Eigen pinnen van deze node, bijvoorbeeld:                <-- AANPASSEN
+// #define PIN_UIT_1        0       // GP0
+// #define PIN_IN_1         2       // GP2
+//
+// Niet gebruiken, deze zijn bezet door de MCP2515:
+//   GP16 (SO), GP17 (CS), GP18 (SCK), GP19 (SI), GP21 (INT)
+
+// #############################################################################
+// ##   EINDE INSTELLINGEN. Hieronder hoef je niets aan te passen.             ##
+// #############################################################################
+
 #include <stdio.h>
 #include "pico/stdlib.h"
 #include "pico/cyw43_arch.h"
 #include "hardware/gpio.h"
 #include "mcp2515.h"
 #include "mcp2515_regs.h"   // voor REQOP_NORMAL en REQOP_LOOPBACK
-
-// =============================================================================
-// 1. INSTELLINGEN VAN JOUW NODE   (alleen dit blok verschilt per groep)
-// =============================================================================
-
-// Naam van de node, wordt bij het opstarten geprint
-#define NODE_NAAM           "CAN-basis"
-
-// Groepsnummer volgens de groepsindeling (1 of 2). Bepaalt je eigen zend-ID,
-// zie can_matrix.h sectie 1. Moet VOOR #include "can_matrix.h" staan.
-#define CAN_GROEP           1
-
-// Eigen pinnen van deze node, bijvoorbeeld:
-// #define PIN_UIT_1        0       // GP0
-// #define PIN_IN_1         2       // GP2
-//
-// Niet gebruiken, deze zijn bezet door de MCP2515:
-//   GP16 (SO), GP17 (CS), GP18 (SCK), GP19 (SI), GP21 (INT)
 
 #include "can_matrix.h"     // gedeelde afspraken (ID's, lengtes, cyclustijden)
 
@@ -58,6 +78,7 @@
 #define SHOW_STATUS         true    // elke LOG_MS een statusregel printen
 #define DEBUG_MODE          true    // elk ontvangen en verzonden frame printen
 #define DRY_RUN             false   // true = frames alleen printen, niet zenden
+#define BUS_MONITOR         false   // true = ontvangstfilter uit, alle berichten van de bus binnenhalen (diagnose)
 
 // -----------------------------------------------------------------------------
 // Constanten
@@ -202,7 +223,17 @@ static void stap_loopback_test(void) {
 // Stap 2: Applicatie (non-blocking hoofdlus)
 // =============================================================================
 static void stap_applicatie(void) {
+    // Ontvangstfilter: alleen ONTVANG_ID komt binnen, behalve in BUS_MONITOR
+    if (!BUS_MONITOR) {
+        can_set_filter(ONTVANG_ID, ONTVANG_MASKER);
+    }
     can_init(REQOP_NORMAL);
+    if (BUS_MONITOR) {
+        printf("BUS MONITOR: filter uit, alle berichten komen binnen\n");
+    } else {
+        printf("Filter: alleen ID 0x%03lX (%lu)\n", (unsigned long)ONTVANG_ID,
+               (unsigned long)ONTVANG_ID);
+    }
     printf("%s actief, groep %d, matrix %s%s\n", NODE_NAAM, CAN_GROEP,
            CAN_MATRIX_VERSIE, DRY_RUN ? ", DRY RUN" : "");
 
@@ -335,8 +366,9 @@ static void node_init(void) {
 }
 
 // Voor elk ontvangen frame, in de hoofdlus (dus niet in de interrupt).
-// Filter op de ID's uit can_matrix.h waar jouw node naar luistert.
-// Met CAN_MASK_BEIDE_GROEPEN ontvang je beide groepen van een node.
+// Door het filter komt hier alleen ONTVANG_ID binnen (behalve in BUS_MONITOR,
+// en bij de GPS-ontvanger ook CAN_ID_GPS_STATUS).
+// Controleer het ID toch, dan gaat het ook goed als het filter uit staat.
 static void node_verwerk(const CAN_DATA_FRAME_STRUCT *frame) {
     (void)frame;
 }

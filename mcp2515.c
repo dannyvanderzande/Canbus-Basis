@@ -25,6 +25,27 @@ INT     <-->    GPIO_21         (#27 / GP21)
 #include "mcp2515_regs.h"
 #include "mcp2515.h"
 
+// #############################################################################
+// ##                                                                         ##
+// ##   INSTELLING: kristal van je CAN-module                                 ##
+// ##                                                                         ##
+// ##   Kijk op het zilveren blokje op de module: 8.000 of 16.000.            ##
+// ##   Verder hoef je in dit bestand niets aan te passen.                    ##
+// ##                                                                         ##
+// #############################################################################
+#define MCP2515_KRISTAL_MHZ     8       // <-- AANPASSEN  8 of 16
+
+// Bittiming voor 250 kbit/s, sample point 87,5 %. Gelijk aan can_matrix.h.
+#if MCP2515_KRISTAL_MHZ == 8
+#define MCP2515_CNF1            0x00    // dec 0
+#elif MCP2515_KRISTAL_MHZ == 16
+#define MCP2515_CNF1            0x01    // dec 1
+#else
+#error "MCP2515_KRISTAL_MHZ moet 8 of 16 zijn"
+#endif
+#define MCP2515_CNF2            0xBC    // dec 188
+#define MCP2515_CNF3            0x01    // dec 1
+
 static inline void spi_cs_select(void);
 static inline void spi_cs_deselect(void);
 
@@ -32,6 +53,14 @@ static inline void spi_cs_deselect(void);
 void (*can_rx_fp)(CAN_DATA_FRAME_STRUCT *) = NULL;
 void (*can_tx_fp)(CAN_DATA_FRAME_STRUCT *) = NULL;
 void (*can_err_fp)(CAN_ERR_FRAME_STRUCT *) = NULL;
+
+// Ontvangstfilter (zie can_set_filter). Masker 0 = alles doorlaten.
+static uint32_t filter_id     = 0;
+static uint32_t filter_masker = 0;
+
+// Registeradressen van de 6 filters van de MCP2515 (elk 4 registers op rij)
+static const uint8_t FILTER_REGS[6] = {RXF0SIDH, RXF1SIDH, RXF2SIDH,
+                                       RXF3SIDH, RXF4SIDH, RXF5SIDH};
 
 void can_init(uint8_t mode) {
     // Init SPI0 op 100 kHz
@@ -95,6 +124,29 @@ uint8_t can_tx_extended_data_frame(CAN_DATA_FRAME_STRUCT *frame) {
     return err;
 }
 
+// Stelt in welke berichten de MCP2515 doorlaat. Roep dit aan VOOR can_init(),
+// want can_init() schrijft het filter naar de chip.
+//   id       het ID dat je wilt ontvangen (29 bits)
+//   masker   welke bits van het ID moeten kloppen. 0x1FFFFFFF (536.870.911)
+//            = alle bits, dus precies dit ene ID. 0 = filter uit, alles door.
+// Andere berichten worden door de chip zelf weggegooid, ze geven geen
+// interrupt en komen niet in de callback. De ACK op de bus geeft de chip wel.
+void can_set_filter(uint32_t id, uint32_t masker) {
+    filter_id     = id;
+    filter_masker = masker;
+}
+
+// Schrijft een 29-bit ID naar 4 registers op rij (SIDH, SIDL, EID8, EID0), in
+// dezelfde indeling als bij het zenden. Voor een filter zet exide het EXIDE-bit,
+// dan geldt het filter alleen voor extended frames. Voor een masker false.
+void mcp2515_schrijf_id(uint8_t adres, uint32_t id, bool exide) {
+    mcp2515_write_register(adres,     (uint8_t)(id >> 21));                         // ID 28..21
+    mcp2515_write_register(adres + 1, (uint8_t)(((id >> 13) & 0xE0)                 // ID 20..18
+                                      | (exide ? EXIDE : 0) | ((id >> 16) & 0x03))); // ID 17..16
+    mcp2515_write_register(adres + 2, (uint8_t)(id >> 8));                          // ID 15..8
+    mcp2515_write_register(adres + 3, (uint8_t)id);                                 // ID 7..0
+}
+
 void can_set_rx_handler( void (*f)(CAN_DATA_FRAME_STRUCT *) ) {
     if (f != NULL) can_rx_fp = f;
 }
@@ -111,18 +163,23 @@ void mcp2515_init(uint8_t mode) {
     mcp2515_reset();
     sleep_ms(10);
 
-    // Wis maskers zodat alle berichten worden doorgelaten
-    mcp2515_write_register(RXM0SIDH, 0x00);
-    mcp2515_write_register(RXM0SIDL, 0x00);
-    mcp2515_write_register(RXM0EID8, 0x00);
-    mcp2515_write_register(RXM0EID0, 0x00);
+    // Ontvangstfilter instellen (kan alleen in configuratiemodus, en daar staat
+    // de MCP2515 na de reset in). Beide ontvangstbuffers krijgen hetzelfde
+    // masker, anders laat buffer 1 met masker 0 alsnog alles door.
+    // Met masker 0 (standaard) komt elk bericht door, zoals in de Les 3-driver.
+    bool filter_aan = (filter_masker != 0);
+    mcp2515_schrijf_id(RXM0SIDH, filter_masker, false);
+    mcp2515_schrijf_id(RXM1SIDH, filter_masker, false);
+    for (uint8_t i = 0; i < 6; i++) {
+        mcp2515_schrijf_id(FILTER_REGS[i], filter_id, filter_aan);
+    }
 
-    // Bit timing 250 kbps bij 8 MHz, sample point 87,5%, gelijk aan de
-    // can_matrix van de groep zodat deze node met de andere nodes praat.
+    // Bit timing 250 kbps, sample point 87,5%, gelijk aan de can_matrix zodat
+    // deze node met de andere nodes praat. Het kristal stel je bovenaan in.
     // Handout-waarden waren CNF2 0xB1 (177) en CNF3 0x85 (133) (sample point 62,5%).
-    mcp2515_write_register(CNF1, 0x00);
-    mcp2515_write_register(CNF2, 0xBC);
-    mcp2515_write_register(CNF3, 0x01);
+    mcp2515_write_register(CNF1, MCP2515_CNF1);
+    mcp2515_write_register(CNF2, MCP2515_CNF2);
+    mcp2515_write_register(CNF3, MCP2515_CNF3);
 
     // Activeer interrupts voor RX0, RX1 en fouten
     mcp2515_write_register(CANINTE, MERRE | ERRIE | RX1IE | RX0IE);

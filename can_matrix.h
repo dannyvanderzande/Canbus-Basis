@@ -1,3 +1,4 @@
+// >>> In dit bestand pas je NIETS aan. Je instellingen staan bovenaan main.c. <<<
 // =============================================================================
 //
 //   can_matrix.h
@@ -11,7 +12,8 @@
 //   Hierin staan alleen de afspraken die voor ALLE nodes gelijk moeten zijn,
 //   zodat de nodes samen op een bus werken:
 //     - de snelheid van de bus
-//     - welk ID elke node mag versturen, met de lengte en de cyclustijd
+//     - welk ID elke zender mag versturen, met de lengte en de cyclustijd
+//     - welk ID elke ontvanger mag gebruiken voor een terugmelding (optioneel)
 //     - de algemene regels (alive counter, byte-volgorde, timeout)
 //     - een paar generieke hulpfuncties
 //
@@ -38,6 +40,8 @@
 //
 //   3. Gebruik voor het ID, de lengte en de cyclus de namen uit dit bestand.
 //      Dus CAN_ID_RICHTING_ALARM en niet 0x110 (272).
+//   4. Zet in je ontvanger het filter op het ID van je eigen zender, zie
+//      sectie 1. Dan reageert hij niet op de berichten van andere groepen.
 //
 //   NIET ZELF AANPASSEN
 //   Wil je iets aan de afspraken veranderen? Overleg met de beheerder.
@@ -55,14 +59,18 @@
 
 // Versie van de afspraken. Print deze bij het opstarten, dan zie je meteen
 // of iedereen dezelfde versie gebruikt.
-#define CAN_MATRIX_VERSIE           "1.0"
+#define CAN_MATRIX_VERSIE           "2.0"
 
 
 // =============================================================================
 //   1. JOUW GROEP
 // =============================================================================
 //
-//   Elke node wordt door twee groepen gebouwd. Twee nodes mogen nooit
+//   Elke groep bouwt een zender en een ontvanger. Alle nodes van de klas
+//   hangen op een bus en zien dus elkaars berichten, maar alleen de zender
+//   en ontvanger van dezelfde groep reageren op elkaar.
+//
+//   Elke node-functie wordt door twee groepen gebouwd. Twee nodes mogen nooit
 //   hetzelfde ID versturen, anders botsen hun berichten op de bus.
 //   Daarom de afspraak:
 //
@@ -70,7 +78,22 @@
 //       Groep 2 verstuurt op het basis-ID + 1     (bijvoorbeeld 0x111 (273))
 //
 //   Als je CAN_GROEP goed zet, is bijvoorbeeld CAN_ID_RICHTING_ALARM vanzelf
-//   het ID van jouw groep. Ontvangen mag iedereen alles.
+//   het ID van jouw groep.
+//
+//   ONTVANGEN: ALLEEN JE EIGEN GROEP
+//   Je ontvanger laat met het hardwarefilter van de MCP2515 alleen het ID
+//   van je eigen zender door:
+//
+//       can_set_filter(CAN_ID_RICHTING_ALARM, CAN_MASK_EXACT);  // voor can_init()
+//
+//   TERUGMELDING VAN DE ONTVANGER (optioneel)
+//   Wil je ontvanger iets terugsturen naar je zender (bijvoorbeeld "lamp
+//   kapot")? Gebruik dan het terugmeld-ID, CAN_ID_..._TERUG. Dat is het
+//   zend-ID plus CAN_OFFSET_TERUG (0x100 (256)), dus voor groep 1 van node 2
+//   0x210 (528). Een terugmelding is NIET verplicht, gebruik hem alleen als je
+//   node er iets aan heeft. Zo blijven de zend-ID's gelijk en hebben terugmeldingen
+//   altijd een lagere prioriteit dan de gewone berichten. Inhoud, lengte en
+//   cyclustijd van de terugmelding bepaalt de groep zelf.
 
 // Controle: is CAN_GROEP wel ingesteld? Zo niet, dan stopt het compileren.
 #ifndef CAN_GROEP
@@ -92,10 +115,23 @@
 // Voorbeeld: CAN_ID_GROEP_VAN(0x111 (273)) geeft 2
 #define CAN_ID_GROEP_VAN(id)        (((id) & 0x01) + 1)
 
-// Filtermasker om berichten van BEIDE groepen te ontvangen.
+// Afstand tussen het zend-ID en het terugmeld-ID van dezelfde groep (optioneel)
+#define CAN_OFFSET_TERUG            0x100    // dec 256
+
+// Masker voor can_set_filter: alle 29 bits moeten kloppen, dus precies een ID.
+#define CAN_MASK_EXACT              0x1FFFFFFF  // dec 536.870.911
+
+// Masker voor de GPS-ontvanger. Die moet twee ID's ontvangen, positie en
+// status. Bit 1 (waarde 2) mag verschillen, het groepsbit (bit 0) niet. Zo
+// komen 0x170 (368) en 0x172 (370) van groep 1 door, en niets van groep 2.
+// Gebruik met ONTVANG_ID = CAN_ID_GPS_POSITIE.
+#define CAN_MASK_GPS                0x1FFFFFFD  // dec 536.870.909
+
+// Masker om berichten van BEIDE groepen te herkennen. Alleen voor diagnose
+// (bijvoorbeeld een bus-monitor), NIET in je ontvanger, die luistert alleen
+// naar de eigen groep.
 // 0x7FE (2.046) is binair 111 1111 1110, alleen het laatste bit (het groepsbit) is 0.
 // Na (id & masker) zijn 0x110 (272) en 0x111 (273) allebei 0x110 (272), het basis-ID.
-// Gebruik:  if ((frame->id & CAN_MASK_BEIDE_GROEPEN) == CAN_ID_..._BASIS)
 #define CAN_MASK_BEIDE_GROEPEN      0x7FE    // dec 2.046
 
 
@@ -153,7 +189,7 @@
 
 
 // =============================================================================
-//   4. ID-TABEL VAN ALLE NODES (vastgesteld, versie 1.0)
+//   4. ID-TABEL VAN ALLE NODES (vastgesteld, versie 2.0)
 // =============================================================================
 //
 //   Een LAAG ID betekent een HOGE prioriteit. Willen twee nodes tegelijk
@@ -161,75 +197,88 @@
 //   besturing en aandrijving, dan meten en informeren.
 //
 //   Per node staan hier alleen het ID, de lengte en de cyclustijd. Wat er IN
-//   het bericht staat, legt de zendende groep vast in zijn eigen code.
+//   het bericht staat, legt de groep vast in zijn eigen code.
 //
-//   Prio  Groep 1  Groep 2  Node                               Groepen
-//   ----  -------  -------  ---------------------------------  -------
-//    1    0x100 (256)    0x101 (257)    Claxon drukknop                    15 en 16
-//    2    0x110 (272)    0x111 (273)    Richtingaanwijzer / Alarmlichten   3 en 4
-//    3    0x120 (288)    0x121 (289)    Achterlicht unit                   5 en 6
-//    4    0x130 (304)    0x131 (305)    Autopilot                          7 en 8
-//    5    0x140 (320)    0x141 (321)    Automatische versnellingsbak       17 en 18
-//    6    0x150 (336)    0x151 (337)    Engine power monitoring            11 en 12
-//    7    0x160 (352)    0x161 (353)    Engine status monitoring           9 en 10
-//    8    0x170 (368)    0x171 (369)    GPS positie                        1 en 2
-//    8    0x172 (370)    0x173 (371)    GPS status                         1 en 2
-//    9    0x180 (384)    0x181 (385)    Dashboard                          13 en 14
-//   10    0x190 (400)    0x191 (401)    Claxon (terugmelding)              19 en 20
+//   Zender = het bericht van de zender van de groep. Terug = de optionele
+//   terugmelding van de ontvanger van dezelfde groep (zend-ID + 0x100 (256)).
+//
+//                Zender                     Terugmelding (optioneel)
+//   Prio  Groep 1      Groep 2      Groep 1      Groep 2      Node                               Groepen
+//   ----  -----------  -----------  -----------  -----------  ---------------------------------  -------
+//    1    0x100 (256)  0x101 (257)  0x200 (512)  0x201 (513)  Claxon drukknop                    15 en 16
+//    2    0x110 (272)  0x111 (273)  0x210 (528)  0x211 (529)  Richtingaanwijzer / Alarmlichten   3 en 4
+//    3    0x120 (288)  0x121 (289)  0x220 (544)  0x221 (545)  Achterlicht unit                   5 en 6
+//    4    0x130 (304)  0x131 (305)  0x230 (560)  0x231 (561)  Autopilot                          7 en 8
+//    5    0x140 (320)  0x141 (321)  0x240 (576)  0x241 (577)  Automatische versnellingsbak       17 en 18
+//    6    0x150 (336)  0x151 (337)  0x250 (592)  0x251 (593)  Engine power monitoring            11 en 12
+//    7    0x160 (352)  0x161 (353)  0x260 (608)  0x261 (609)  Engine status monitoring           9 en 10
+//    8    0x170 (368)  0x171 (369)  0x270 (624)  0x271 (625)  GPS positie                        1 en 2
+//    8    0x172 (370)  0x173 (371)  -            -            GPS status                         1 en 2
+//    9    0x180 (384)  0x181 (385)  0x280 (640)  0x281 (641)  Dashboard                          13 en 14
+//   10    0x190 (400)  0x191 (401)  0x290 (656)  0x291 (657)  Claxon                             19 en 20
 //
 //   Vrij: 0x000 (0) t/m 0x0FF (255) voor een eventuele noodstop, 0x700 (1.792) t/m 0x7FF (2.047) test.
 //
 //   Per node steeds:
-//     CAN_ID_..._BASIS    het ID van groep 1
-//     CAN_ID_...          het ID van JOUW groep (gebruik deze bij zenden)
-//     CAN_DLC_...         het aantal databytes
-//     CAN_CYCLUS_..._MS   hoe vaak het bericht verstuurd wordt
+//     CAN_ID_..._BASIS    het zend-ID van groep 1
+//     CAN_ID_...          het zend-ID van JOUW groep (zender en ontvangstfilter)
+//     CAN_ID_..._TERUG    het terugmeld-ID van JOUW groep (optioneel)
+//     CAN_DLC_...         het aantal databytes van het zendbericht
+//     CAN_CYCLUS_..._MS   hoe vaak het zendbericht verstuurd wordt
 
 // Prio 1   Claxon drukknop
 #define CAN_ID_CLAXON_KNOP_BASIS        0x100    // dec 256
 #define CAN_ID_CLAXON_KNOP              CAN_ID_EIGEN(CAN_ID_CLAXON_KNOP_BASIS)
+#define CAN_ID_CLAXON_KNOP_TERUG        CAN_ID_EIGEN(CAN_ID_CLAXON_KNOP_BASIS + CAN_OFFSET_TERUG)   // optioneel
 #define CAN_DLC_CLAXON_KNOP             2
 #define CAN_CYCLUS_CLAXON_KNOP_MS       100
 
 // Prio 2   Richtingaanwijzer / Alarmlichten
 #define CAN_ID_RICHTING_ALARM_BASIS     0x110    // dec 272
 #define CAN_ID_RICHTING_ALARM           CAN_ID_EIGEN(CAN_ID_RICHTING_ALARM_BASIS)
+#define CAN_ID_RICHTING_ALARM_TERUG     CAN_ID_EIGEN(CAN_ID_RICHTING_ALARM_BASIS + CAN_OFFSET_TERUG)   // optioneel
 #define CAN_DLC_RICHTING_ALARM          2
 #define CAN_CYCLUS_RICHTING_ALARM_MS    500
 
-// Prio 3   Achterlicht unit (terugmelding lampen)
+// Prio 3   Achterlicht unit
 #define CAN_ID_ACHTERLICHT_BASIS        0x120    // dec 288
 #define CAN_ID_ACHTERLICHT              CAN_ID_EIGEN(CAN_ID_ACHTERLICHT_BASIS)
+#define CAN_ID_ACHTERLICHT_TERUG        CAN_ID_EIGEN(CAN_ID_ACHTERLICHT_BASIS + CAN_OFFSET_TERUG)   // optioneel
 #define CAN_DLC_ACHTERLICHT             3
 #define CAN_CYCLUS_ACHTERLICHT_MS       1000
 
 // Prio 4   Autopilot
 #define CAN_ID_AUTOPILOT_BASIS          0x130    // dec 304
 #define CAN_ID_AUTOPILOT                CAN_ID_EIGEN(CAN_ID_AUTOPILOT_BASIS)
+#define CAN_ID_AUTOPILOT_TERUG          CAN_ID_EIGEN(CAN_ID_AUTOPILOT_BASIS + CAN_OFFSET_TERUG)   // optioneel
 #define CAN_DLC_AUTOPILOT               3
 #define CAN_CYCLUS_AUTOPILOT_MS         200
 
 // Prio 5   Automatische versnellingsbak
 #define CAN_ID_VERSNELLINGSBAK_BASIS    0x140    // dec 320
 #define CAN_ID_VERSNELLINGSBAK          CAN_ID_EIGEN(CAN_ID_VERSNELLINGSBAK_BASIS)
+#define CAN_ID_VERSNELLINGSBAK_TERUG    CAN_ID_EIGEN(CAN_ID_VERSNELLINGSBAK_BASIS + CAN_OFFSET_TERUG)   // optioneel
 #define CAN_DLC_VERSNELLINGSBAK         4
 #define CAN_CYCLUS_VERSNELLINGSBAK_MS   100
 
 // Prio 6   Engine power monitoring
 #define CAN_ID_ENGINE_POWER_BASIS       0x150    // dec 336
 #define CAN_ID_ENGINE_POWER             CAN_ID_EIGEN(CAN_ID_ENGINE_POWER_BASIS)
+#define CAN_ID_ENGINE_POWER_TERUG       CAN_ID_EIGEN(CAN_ID_ENGINE_POWER_BASIS + CAN_OFFSET_TERUG)   // optioneel
 #define CAN_DLC_ENGINE_POWER            7
 #define CAN_CYCLUS_ENGINE_POWER_MS      100
 
 // Prio 7   Engine status monitoring
 #define CAN_ID_ENGINE_STATUS_BASIS      0x160    // dec 352
 #define CAN_ID_ENGINE_STATUS            CAN_ID_EIGEN(CAN_ID_ENGINE_STATUS_BASIS)
+#define CAN_ID_ENGINE_STATUS_TERUG      CAN_ID_EIGEN(CAN_ID_ENGINE_STATUS_BASIS + CAN_OFFSET_TERUG)   // optioneel
 #define CAN_DLC_ENGINE_STATUS           5
 #define CAN_CYCLUS_ENGINE_STATUS_MS     1000
 
 // Prio 8   GPS positie
 #define CAN_ID_GPS_POSITIE_BASIS        0x170    // dec 368
 #define CAN_ID_GPS_POSITIE              CAN_ID_EIGEN(CAN_ID_GPS_POSITIE_BASIS)
+#define CAN_ID_GPS_POSITIE_TERUG        CAN_ID_EIGEN(CAN_ID_GPS_POSITIE_BASIS + CAN_OFFSET_TERUG)   // optioneel
 #define CAN_DLC_GPS_POSITIE             8
 #define CAN_CYCLUS_GPS_MS               200     // geldt voor positie en status
 
@@ -238,15 +287,17 @@
 #define CAN_ID_GPS_STATUS               CAN_ID_EIGEN(CAN_ID_GPS_STATUS_BASIS)
 #define CAN_DLC_GPS_STATUS              7
 
-// Prio 9   Dashboard (bediening)
+// Prio 9   Dashboard
 #define CAN_ID_DASHBOARD_BASIS          0x180    // dec 384
 #define CAN_ID_DASHBOARD                CAN_ID_EIGEN(CAN_ID_DASHBOARD_BASIS)
+#define CAN_ID_DASHBOARD_TERUG          CAN_ID_EIGEN(CAN_ID_DASHBOARD_BASIS + CAN_OFFSET_TERUG)   // optioneel
 #define CAN_DLC_DASHBOARD               2
 #define CAN_CYCLUS_DASHBOARD_MS         1000
 
-// Prio 10  Claxon (terugmelding)
+// Prio 10  Claxon (status)
 #define CAN_ID_CLAXON_BASIS             0x190    // dec 400
 #define CAN_ID_CLAXON                   CAN_ID_EIGEN(CAN_ID_CLAXON_BASIS)
+#define CAN_ID_CLAXON_TERUG             CAN_ID_EIGEN(CAN_ID_CLAXON_BASIS + CAN_OFFSET_TERUG)   // optioneel
 #define CAN_DLC_CLAXON                  2
 #define CAN_CYCLUS_CLAXON_MS            1000
 
