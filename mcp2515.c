@@ -119,7 +119,7 @@ void mcp2515_init(uint8_t mode) {
 
     // Bit timing 250 kbps bij 8 MHz, sample point 87,5%, gelijk aan de
     // can_matrix van de groep zodat deze node met de andere nodes praat.
-    // Handout-waarden waren CNF2 0xB1 en CNF3 0x85 (sample point 62,5%).
+    // Handout-waarden waren CNF2 0xB1 (177) en CNF3 0x85 (133) (sample point 62,5%).
     mcp2515_write_register(CNF1, 0x00);
     mcp2515_write_register(CNF2, 0xBC);
     mcp2515_write_register(CNF3, 0x01);
@@ -306,7 +306,7 @@ void mcp2515_RTS(uint8_t tx_buf_id) {
             break;
         default:
             err = 1;
-            printf("\tInvalid tx_buf_id: 0x%.2X\n", tx_buf_id);
+            printf("\tInvalid tx_buf_id: 0x%.2X (%u)\n", tx_buf_id, (unsigned)tx_buf_id);
     }
 
     if (!err) {

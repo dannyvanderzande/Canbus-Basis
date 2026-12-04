@@ -46,7 +46,7 @@ De andere bestanden pas je niet aan.
 
 Aan de driver zijn twee dingen veranderd ten opzichte van Les 3.
 
-- De bittiming is ingesteld op 250 kbit/s bij een kristal van 8 MHz met een sample point van 87,5 % (CNF1 0x00, CNF2 0xBC, CNF3 0x01). Dat is de afspraak voor het hele netwerk.
+- De bittiming is ingesteld op 250 kbit/s bij een kristal van 8 MHz met een sample point van 87,5 % (CNF1 0x00 (0), CNF2 0xBC (188), CNF3 0x01 (1)). Dat is de afspraak voor het hele netwerk.
 - De interrupt-afhandeling werkt nu alle vlaggen af, ook als beide ontvangstbuffers tegelijk vol zijn of er een foutvlag staat. In de originele versie bleef INT dan laag hangen en ontving de node na het eerste bericht niets meer. Fouten gaan nu ook echt naar `on_can_err()`.
 
 Daarnaast zet `main.c` bij het opstarten GP21 (INT) eerst als GPIO-ingang. Op de Pico 2 (RP2350) is een pin anders afgeschermd en komt de interrupt nooit binnen.
@@ -145,25 +145,25 @@ Per node staan er vier namen in.
 
 | Prio | Groep 1 | Groep 2 | Node | Groepen | DLC | Cyclus |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 0x100 | 0x101 | Claxon drukknop | 15 en 16 | 2 | 100 ms |
-| 2 | 0x110 | 0x111 | Richtingaanwijzer / Alarmlichten | 3 en 4 | 2 | 500 ms |
-| 3 | 0x120 | 0x121 | Achterlicht unit | 5 en 6 | 3 | 1000 ms |
-| 4 | 0x130 | 0x131 | Autopilot | 7 en 8 | 3 | 200 ms |
-| 5 | 0x140 | 0x141 | Automatische versnellingsbak | 17 en 18 | 4 | 100 ms |
-| 6 | 0x150 | 0x151 | Engine power monitoring | 11 en 12 | 7 | 100 ms |
-| 7 | 0x160 | 0x161 | Engine status monitoring | 9 en 10 | 5 | 1000 ms |
-| 8 | 0x170 | 0x171 | GPS positie | 1 en 2 | 8 | 200 ms |
-| 8 | 0x172 | 0x173 | GPS status | 1 en 2 | 7 | 200 ms |
-| 9 | 0x180 | 0x181 | Dashboard | 13 en 14 | 2 | 1000 ms |
-| 10 | 0x190 | 0x191 | Claxon (terugmelding) | 19 en 20 | 2 | 1000 ms |
+| 1 | 0x100 (256) | 0x101 (257) | Claxon drukknop | 15 en 16 | 2 | 100 ms |
+| 2 | 0x110 (272) | 0x111 (273) | Richtingaanwijzer / Alarmlichten | 3 en 4 | 2 | 500 ms |
+| 3 | 0x120 (288) | 0x121 (289) | Achterlicht unit | 5 en 6 | 3 | 1000 ms |
+| 4 | 0x130 (304) | 0x131 (305) | Autopilot | 7 en 8 | 3 | 200 ms |
+| 5 | 0x140 (320) | 0x141 (321) | Automatische versnellingsbak | 17 en 18 | 4 | 100 ms |
+| 6 | 0x150 (336) | 0x151 (337) | Engine power monitoring | 11 en 12 | 7 | 100 ms |
+| 7 | 0x160 (352) | 0x161 (353) | Engine status monitoring | 9 en 10 | 5 | 1000 ms |
+| 8 | 0x170 (368) | 0x171 (369) | GPS positie | 1 en 2 | 8 | 200 ms |
+| 8 | 0x172 (370) | 0x173 (371) | GPS status | 1 en 2 | 7 | 200 ms |
+| 9 | 0x180 (384) | 0x181 (385) | Dashboard | 13 en 14 | 2 | 1000 ms |
+| 10 | 0x190 (400) | 0x191 (401) | Claxon (terugmelding) | 19 en 20 | 2 | 1000 ms |
 
-0x000 t/m 0x0FF is gereserveerd voor een noodstop. 0x700 t/m 0x7FF is vrij om mee te testen.
+0x000 (0) t/m 0x0FF (255) is gereserveerd voor een noodstop. 0x700 (1.792) t/m 0x7FF (2.047) is vrij om mee te testen.
 
 ### Regels voor elk bericht
 
 - De laatste byte is de alive counter. Die telt bij elke verzending 1 op.
 - Getallen van meer dan 1 byte zet je met de laagste byte eerst. Gebruik `can_put_u16()`, `can_get_u16()` en de andere hulpfuncties.
-- Ongebruikte bits zijn 0. 0xFF betekent "niet beschikbaar", 0xFE betekent "fout".
+- Ongebruikte bits zijn 0. 0xFF (255) betekent "niet beschikbaar", 0xFE (254) betekent "fout".
 - Komt een bericht 3 keer de cyclustijd niet binnen, dan kiest de ontvanger een veilige toestand.
 - Hetzelfde bericht hooguit elke 20 ms versturen.
 - Wat de databytes betekenen, bepaalt de groep die het bericht verstuurt.

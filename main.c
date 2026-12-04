@@ -71,10 +71,10 @@
 // INT-pin van de MCP2515 (vast, zie aansluitschema)
 #define MCP_INT_PIN         21      // GP21, fysiek pin 27
 
-// Loopback-testbericht (binnen het testbereik 0x700..0x7FF)
-#define LOOPBACK_TEST_ID    0x7FF
+// Loopback-testbericht (binnen het testbereik 0x700 (1.792)..0x7FF (2.047))
+#define LOOPBACK_TEST_ID    0x7FF    // dec 2.047
 #define LOOPBACK_TEST_DLC   1
-#define LOOPBACK_TEST_B0    0xA5
+#define LOOPBACK_TEST_B0    0xA5    // dec 165
 
 // Ontvangstbuffer, moet een macht van 2 zijn (2, 4, 8, 16 ...)
 #define RX_BUFFER_GROOTTE   8
@@ -125,12 +125,16 @@ static void board_led(bool aan) {
     }
 }
 
-// Print een frame als  RX ID 0x110  DLC 2  [01 2A]
+// Print een frame als  RX ID 0x110 (272)  DLC 2  [01 2A]  dec [1 42]
 static void print_frame(const char *richting, const CAN_DATA_FRAME_STRUCT *frame) {
-    printf("%s ID 0x%03lX  DLC %u  [", richting, (unsigned long)frame->id,
-           (unsigned)frame->datalen);
+    printf("%s ID 0x%03lX (%lu)  DLC %u  [", richting, (unsigned long)frame->id,
+           (unsigned long)frame->id, (unsigned)frame->datalen);
     for (uint8_t i = 0; i < frame->datalen && i < 8; i++) {
         printf(i ? " %02X" : "%02X", frame->data[i]);
+    }
+    printf("]  dec [");
+    for (uint8_t i = 0; i < frame->datalen && i < 8; i++) {
+        printf(i ? " %u" : "%u", (unsigned)frame->data[i]);
     }
     printf("]\n");
 }
@@ -146,7 +150,8 @@ uint8_t can_zend(CAN_DATA_FRAME_STRUCT *frame) {
     }
     uint8_t err = can_tx_extended_data_frame(frame);
     if (err) {
-        printf("Zenden mislukt, ID 0x%03lX, fout %u\n", (unsigned long)frame->id,
+        printf("Zenden mislukt, ID 0x%03lX (%lu), fout %u\n", (unsigned long)frame->id,
+               (unsigned long)frame->id,
                (unsigned)err);
     } else {
         tx_teller++;
@@ -233,7 +238,8 @@ static void stap_applicatie(void) {
         // Taak 4: CAN-fout melden (hier en niet in de interrupt, printf is daar te traag)
         if (fout_gemeld) {
             fout_gemeld = false;
-            printf("CAN-fout gedetecteerd, EFLG 0x%02X\n", (unsigned)laatste_eflg);
+            printf("CAN-fout gedetecteerd, EFLG 0x%02X (%u)\n", (unsigned)laatste_eflg,
+                   (unsigned)laatste_eflg);
         }
 
         // Taak 5: statusregel
